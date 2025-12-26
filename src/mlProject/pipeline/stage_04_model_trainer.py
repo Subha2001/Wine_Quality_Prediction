@@ -11,7 +11,7 @@ class ModelTrainerTrainingPipeline:
         pass
 
     def main(self):
-        config = ConfigurationManager()
-        model_trainer_config = config.get_model_trainer_config()
-        model_trainer_config = ModelTrainer(config=model_trainer_config)
-        model_trainer_config.train()
+        config = ConfigurationManager() # Initialize configuration manager from configuration module (configuration.py)
+        model_trainer_config = config.get_model_trainer_config() # Get model trainer configuration
+        model_trainer_config = ModelTrainer(config=model_trainer_config) # Initialize model trainer component from model_trainer module (model_trainer.py)
+        model_trainer_config.train() # Start model training

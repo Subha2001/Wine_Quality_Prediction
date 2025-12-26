@@ -20,7 +20,7 @@ class ConfigurationManager:
         create_directories([self.config.artifacts_root])
 
 
-    
+    # Get data ingestion configuration
     def get_data_ingestion_config(self) -> DataIngestionConfig:
         config = self.config.data_ingestion
 
@@ -35,7 +35,7 @@ class ConfigurationManager:
 
         return data_ingestion_config
     
-
+    # Get data validation configuration
     def get_data_validation_config(self) -> DataValidationConfig:
         config = self.config.data_validation
         schema = self.schema.COLUMNS
@@ -51,7 +51,7 @@ class ConfigurationManager:
 
         return data_validation_config
     
-    
+    # Get data transformation configuration
     def get_data_transformation_config(self) -> DataTransformationConfig:
         config = self.config.data_transformation
 
@@ -64,7 +64,7 @@ class ConfigurationManager:
 
         return data_transformation_config
     
-
+    # Get model trainer configuration
     def get_model_trainer_config(self) -> ModelTrainerConfig:
         config = self.config.model_trainer
         params = self.params.ElasticNet
@@ -85,7 +85,7 @@ class ConfigurationManager:
 
         return model_trainer_config
     
-
+    # Get model evaluation configuration
     def get_model_evaluation_config(self) -> ModelEvaluationConfig:
         config = self.config.model_evaluation
         params = self.params.ElasticNet

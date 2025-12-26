@@ -9,7 +9,7 @@ class ModelEvaluationTrainingPipeline:
         pass
 
     def main(self):
-        config = ConfigurationManager()
-        model_evaluation_config = config.get_model_evaluation_config()
-        model_evaluation_config = ModelEvaluation(config=model_evaluation_config)
-        model_evaluation_config.save_results()
+        config = ConfigurationManager() # Initialize configuration manager from configuration module (configuration.py)
+        model_evaluation_config = config.get_model_evaluation_config() # Get model evaluation configuration
+        model_evaluation_config = ModelEvaluation(config=model_evaluation_config) # Initialize model evaluation component from model_evaluation module (model_evaluation.py)
+        model_evaluation_config.save_results() # Start model evaluation

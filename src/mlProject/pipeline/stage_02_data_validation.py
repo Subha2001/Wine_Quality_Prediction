@@ -10,7 +10,7 @@ class DataValidationTrainingPipeline:
         pass
 
     def main(self):
-        config = ConfigurationManager()
-        data_validation_config = config.get_data_validation_config()
-        data_validation = DataValiadtion(config=data_validation_config)
-        data_validation.validate_all_columns()
+        config = ConfigurationManager() # Initialize configuration manager from configuration module (configuration.py)
+        data_validation_config = config.get_data_validation_config() # Get data validation configuration
+        data_validation = DataValiadtion(config=data_validation_config) # Initialize data validation component from data_validation module (data_validation.py)
+        data_validation.validate_all_columns() # Validate all columns in the dataset
