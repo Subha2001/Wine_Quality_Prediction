@@ -1,3 +1,12 @@
+import sys
+from pathlib import Path
+
+ROOT_DIR = Path(__file__).resolve().parent
+SRC_DIR = ROOT_DIR / "src"
+
+if str(SRC_DIR) not in sys.path:
+   sys.path.insert(0, str(SRC_DIR))
+
 from mlProject import logger
 from mlProject.pipeline.stage_01_data_ingestion import DataIngestionTrainingPipeline
 from mlProject.pipeline.stage_02_data_validation import DataValidationTrainingPipeline
@@ -6,63 +15,30 @@ from mlProject.pipeline.stage_04_model_trainer import ModelTrainerTrainingPipeli
 from mlProject.pipeline.stage_05_model_evaluation import ModelEvaluationTrainingPipeline
 
 
+STAGES = [
+   ("Data Ingestion stage", DataIngestionTrainingPipeline),
+   ("Data Validation stage", DataValidationTrainingPipeline),
+   ("Data Transformation stage", DataTransformationTrainingPipeline),
+   ("Model Trainer stage", ModelTrainerTrainingPipeline),
+   ("Model evaluation stage", ModelEvaluationTrainingPipeline),
+]
 
-STAGE_NAME = "Data Ingestion stage"
-try:
-   logger.info(f">>>>>> stage {STAGE_NAME} started <<<<<<") 
-   data_ingestion = DataIngestionTrainingPipeline()
-   data_ingestion.main()
-   logger.info(f">>>>>> stage {STAGE_NAME} completed <<<<<<\n\nx==========x")
-except Exception as e:
-        logger.exception(e)
-        raise e
-
-
-
-STAGE_NAME = "Data Validation stage"
-try:
-   logger.info(f">>>>>> stage {STAGE_NAME} started <<<<<<") 
-   data_ingestion = DataValidationTrainingPipeline()
-   data_ingestion.main()
-   logger.info(f">>>>>> stage {STAGE_NAME} completed <<<<<<\n\nx==========x")
-except Exception as e:
-        logger.exception(e)
-        raise e
+def run_stage(stage_name, pipeline_cls):
+   logger.info(f">>>>>> stage {stage_name} started <<<<<<")
+   pipeline = pipeline_cls()
+   pipeline.main()
+   logger.info(f">>>>>> stage {stage_name} completed <<<<<<\n\nx==========x")
 
 
-
-STAGE_NAME = "Data Transformation stage"
-try:
-   logger.info(f">>>>>> stage {STAGE_NAME} started <<<<<<") 
-   data_ingestion = DataTransformationTrainingPipeline()
-   data_ingestion.main()
-   logger.info(f">>>>>> stage {STAGE_NAME} completed <<<<<<\n\nx==========x")
-except Exception as e:
-        logger.exception(e)
-        raise e
+def main():
+   for stage_name, pipeline_cls in STAGES:
+      try:
+         run_stage(stage_name, pipeline_cls)
+      except Exception:
+         logger.exception(f"Stage failed: {stage_name}")
+         raise
 
 
-
-
-STAGE_NAME = "Model Trainer stage"
-try:
-   logger.info(f">>>>>> stage {STAGE_NAME} started <<<<<<") 
-   data_ingestion = ModelTrainerTrainingPipeline()
-   data_ingestion.main()
-   logger.info(f">>>>>> stage {STAGE_NAME} completed <<<<<<\n\nx==========x")
-except Exception as e:
-        logger.exception(e)
-        raise e
-
-
-
-STAGE_NAME = "Model evaluation stage"
-try:
-   logger.info(f">>>>>> stage {STAGE_NAME} started <<<<<<") 
-   data_ingestion = ModelEvaluationTrainingPipeline()
-   data_ingestion.main()
-   logger.info(f">>>>>> stage {STAGE_NAME} completed <<<<<<\n\nx==========x")
-except Exception as e:
-        logger.exception(e)
-        raise e
+if __name__ == "__main__":
+   main()
 

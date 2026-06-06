@@ -15,4 +15,10 @@ COLUMNS:
 
 TARGET_COLUMN:
   name: quality
+
+SKEWED_COLUMNS:
+  - residual sugar
+  - chlorides
+  - free sulfur dioxide
+  - total sulfur dioxide
   

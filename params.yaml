@@ -1,3 +1,12 @@
 ElasticNet:
-  alpha: 0.2
-  l1_ratio: 0.1
+  param_grid:
+    alpha: [0.01, 0.05, 0.1, 0.2, 0.5, 1.0]
+    l1_ratio: [0.1, 0.3, 0.5, 0.7, 0.9]
+
+ModelDriftThresholds:
+  # Minimum acceptable R² on the test set. Below this the model explains too little variance.
+  min_r2: 0.40
+  # Maximum acceptable RMSE. Above this average prediction error is too large.
+  max_rmse: 0.75
+  # Maximum acceptable MAE.
+  max_mae: 0.60

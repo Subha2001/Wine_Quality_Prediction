@@ -1,7 +1,8 @@
-import streamlit as st
 import os
-import numpy as np
-from src.mlProject.pipeline.prediction import PredictionPipeline
+import requests
+import streamlit as st
+
+API_URL = os.getenv("WINE_API_URL", "http://localhost:8000")
 
 # Page configuration
 st.set_page_config(
@@ -52,30 +53,19 @@ st.markdown("""
 </style>
 """, unsafe_allow_html=True)
 
-# Load prediction pipeline (cached)
-@st.cache_resource
-def load_prediction_pipeline():
-    try:
-        return PredictionPipeline()
-    except Exception as e:
-        st.error(f"Error loading model: {e}")
-        return None
-
 # Main header
 st.markdown('<h1 class="main-header">🍷 Wine Quality Prediction</h1>', unsafe_allow_html=True)
 st.markdown('<p class="sub-header">Predict wine quality based on chemical properties</p>', unsafe_allow_html=True)
 
-# Sidebar for training
+# Sidebar for operations
 with st.sidebar:
-    st.header("🔧 Model Training")
+    st.header("🔧 Model Operations")
     st.markdown("---")
-    
-    if st.button("🚀 Train Model", use_container_width=True):
-        with st.spinner("Training in progress..."):
-            os.system("python main.py")
-            st.cache_resource.clear()
-        st.success("✅ Training Completed!")
-        st.rerun()
+
+    st.info(
+        "This app is inference-only. Train and approve model artifacts outside the UI before serving predictions."
+    )
+    st.code("python main.py")
     
     st.markdown("---")
     st.header("ℹ️ About")
@@ -92,14 +82,18 @@ with st.sidebar:
     - Alcohol Content
     """)
 
-# Check if model exists
-pipeline = load_prediction_pipeline()
+# Check if the prediction API is reachable
+try:
+    _health = requests.get(f"{API_URL}/health", timeout=2)
+    api_ready = _health.ok and _health.json().get("model_loaded", False)
+except requests.exceptions.ConnectionError:
+    api_ready = False
 
-if pipeline is None:
-    st.warning("⚠️ Model not found! Please train the model first using the sidebar button.")
-    st.info("Click **'🚀 Train Model'** in the sidebar to train the prediction model.")
+if not api_ready:
+    st.warning("⚠️ Prediction API is not reachable.")
+    st.info(f"Start the API first: `uvicorn api:app --reload` — expected at {API_URL}")
 else:
-    st.success("✅ Model loaded successfully!")
+    st.success("✅ Connected to the Wine Quality Prediction API")
     
     # Create input form
     st.markdown("### 📝 Enter Wine Properties")
@@ -170,16 +164,27 @@ else:
     
     # Predict button
     if st.button("🔮 Predict Wine Quality", use_container_width=True):
-        # Prepare input data
-        input_data = np.array([[
-            fixed_acidity, volatile_acidity, citric_acid, residual_sugar,
-            chlorides, free_sulfur_dioxide, total_sulfur_dioxide,
-            density, pH, sulphates, alcohol
-        ]])
-        
         try:
-            # Make prediction
-            prediction = pipeline.predict(input_data)[0]
+            # POST to the prediction API endpoint
+            response = requests.post(
+                f"{API_URL}/predict",
+                json={
+                    "fixed_acidity": float(fixed_acidity),
+                    "volatile_acidity": float(volatile_acidity),
+                    "citric_acid": float(citric_acid),
+                    "residual_sugar": float(residual_sugar),
+                    "chlorides": float(chlorides),
+                    "free_sulfur_dioxide": float(free_sulfur_dioxide),
+                    "total_sulfur_dioxide": float(total_sulfur_dioxide),
+                    "density": float(density),
+                    "pH": float(pH),
+                    "sulphates": float(sulphates),
+                    "alcohol": float(alcohol),
+                },
+                timeout=10,
+            )
+            response.raise_for_status()
+            prediction = response.json()["prediction"]
             
             # Display result
             st.markdown("### 🎯 Prediction Result")
