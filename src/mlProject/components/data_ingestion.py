@@ -38,4 +38,14 @@ class DataIngestion:
         os.makedirs(unzip_path, exist_ok=True)
         with zipfile.ZipFile(self.config.local_data_file, 'r') as zip_ref:
             zip_ref.extractall(unzip_path)
+
+        # Fail loudly if no CSV was produced — a renamed file in the zip would otherwise
+        # propagate silently and break stage 2 schema validation.
+        extracted_csvs = list(Path(unzip_path).glob("*.csv"))
+        if not extracted_csvs:
+            raise FileNotFoundError(
+                f"No CSV files found in '{unzip_path}' after extraction. "
+                "The zip archive may contain a differently named file — check the source URL."
+            )
+        logger.info(f"Extraction produced {len(extracted_csvs)} CSV file(s): {[f.name for f in extracted_csvs]}")
   

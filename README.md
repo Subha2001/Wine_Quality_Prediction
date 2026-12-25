@@ -9,9 +9,10 @@
 4. Update the entity
 5. Update the configuration manager in src config
 6. Update the components
-7. Update the pipeline 
+7. Update the pipeline
 8. Update the main.py
-9. Update the app.py
+9. Update the api.py (FastAPI prediction server)
+10. Update the app.py (Streamlit UI)
 
 
 
@@ -39,11 +40,46 @@ conda activate mlproj
 pip install -r requirements.txt
 ```
 
-
+### STEP 03- run the training pipeline
 ```bash
-python app.py
+python main.py
 ```
 
+### STEP 04- start the prediction API server
+```bash
+uvicorn api:app --host 0.0.0.0 --port 8000 --reload
+```
+
+> The API exposes `POST /predict` and `GET /health` on port 8000.  
+> Set the `WINE_API_URL` environment variable to point the UI at a remote API host.
+
+### STEP 05- start the Streamlit app (in a separate terminal)
+```bash
+streamlit run app.py
+```
+
+# Data Flow of this Code:
+
+### Training pipeline
+```
+config.yaml → configuration.py → config_entity.py → component → pipeline
+```
+
+- **config.yaml** — main YAML file defining all project settings (paths, schema, parameters, etc.).
+- **schema.yaml** — declares expected column names, types, skewed columns, and the target column.
+- **params.yaml** — holds the ElasticNet `param_grid` used by GridSearchCV.
+- **configuration.py** — reads all three YAML files, parses them via `ConfigBox`, and builds frozen dataclasses for each pipeline stage.
+- **config_entity.py** — defines the config dataclasses (`DataIngestionConfig`, `DataTransformationConfig`, etc.). Type-safe containers passed to every component.
+
+### Serving architecture
+```
+main.py (train) → artifacts/ → api.py (FastAPI) ← app.py (Streamlit)
+```
+
+- **api.py** — FastAPI server that loads the trained model once at startup (via `lifespan`) and exposes:
+  - `GET  /health` — liveness check; returns `model_loaded` status.
+  - `POST /predict` — accepts 11 wine-feature fields (Pydantic-validated, all `>= 0`), returns `prediction` and `timestamp`.
+- **app.py** — Streamlit UI; calls the API over HTTP (`requests`). Does not import `mlProject` directly. Set `WINE_API_URL` to override the default `http://localhost:8000`.
 
 
 # AWS-CICD-Deployment-with-Github-Actions

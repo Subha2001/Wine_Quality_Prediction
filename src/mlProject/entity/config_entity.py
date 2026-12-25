@@ -24,6 +24,9 @@ class DataValidationConfig:
 class DataTransformationConfig:
     root_dir: Path
     data_path: Path
+    test_size: float
+    skewed_cols: list
+    target_col: str
 
 
 
@@ -33,8 +36,9 @@ class ModelTrainerConfig:
     train_data_path: Path
     test_data_path: Path
     model_name: str
-    alpha: float
-    l1_ratio: float
+    cv: int
+    # param_grid added to config to allow flexible hyperparameter tuning with GridSearchCV
+    param_grid: dict
     target_column: str
 
 
@@ -44,6 +48,5 @@ class ModelEvaluationConfig:
     root_dir: Path
     test_data_path: Path
     model_path: Path
-    all_params: dict
     metric_file_name: Path
     target_column: str

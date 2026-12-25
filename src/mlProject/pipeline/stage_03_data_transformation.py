@@ -1,7 +1,6 @@
 from mlProject.config.configuration import ConfigurationManager
+from mlProject.components.data_validation import DataValidation
 from mlProject.components.data_transformation import DataTransformation
-from mlProject import logger
-from pathlib import Path
 
 
 
@@ -13,20 +12,18 @@ class DataTransformationTrainingPipeline:
         pass
 
     def main(self):
-        try:
-            # Reading the status of data validation
-            with open(Path("artifacts/data_validation/status.txt"), "r") as f:
-                status = f.read().split(" ")[-1]
-            
-            # If the status is True, we can go for data transformation
-            if status == "True":
-                config = ConfigurationManager() # Initialize configuration manager from configuration module (configuration.py)
-                data_transformation_config = config.get_data_transformation_config() # Get data transformation configuration
-                data_transformation = DataTransformation(config=data_transformation_config) # Initialize data transformation component from data_transformation module (data_transformation.py)
-                data_transformation.train_test_spliting() # Perform train-test splitting
+        configuration_manager = ConfigurationManager()
 
-            else:
-                raise Exception("You data schema is not valid")
+        # Re-run validation and use its structured bool return instead of parsing the raw text status file.
+        data_validation_config = configuration_manager.get_data_validation_config()
+        data_validation = DataValidation(config=data_validation_config)
+        validation_passed = data_validation.validate_all_columns()
+        if not validation_passed:
+            raise ValueError(
+                "Data schema validation did not pass. Fix validation errors before running transformation."
+            )
 
-        except Exception as e:
-            print(e)
+        # Proceed to transformation only if validation succeeded.
+        data_transformation_config = configuration_manager.get_data_transformation_config()
+        data_transformation = DataTransformation(config=data_transformation_config)
+        data_transformation.train_test_splitting()

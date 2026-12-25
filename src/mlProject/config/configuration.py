@@ -54,12 +54,17 @@ class ConfigurationManager:
     # Get data transformation configuration
     def get_data_transformation_config(self) -> DataTransformationConfig:
         config = self.config.data_transformation
+        schema_target = self.schema.TARGET_COLUMN
+        skewed_cols = list(self.schema.SKEWED_COLUMNS)
 
         create_directories([config.root_dir])
 
         data_transformation_config = DataTransformationConfig(
             root_dir=config.root_dir,
             data_path=config.data_path,
+            test_size=config.test_size,
+            skewed_cols=skewed_cols,
+            target_col=schema_target.name,
         )
 
         return data_transformation_config
@@ -77,10 +82,10 @@ class ConfigurationManager:
             train_data_path = config.train_data_path,
             test_data_path = config.test_data_path,
             model_name = config.model_name,
-            alpha = params.alpha,
-            l1_ratio = params.l1_ratio,
+            cv = config.cv,
+            # param_grid added to config to allow flexible hyperparameter tuning with GridSearchCV
+            param_grid = dict(params.param_grid),
             target_column = schema.name
-            
         )
 
         return model_trainer_config
@@ -88,7 +93,6 @@ class ConfigurationManager:
     # Get model evaluation configuration
     def get_model_evaluation_config(self) -> ModelEvaluationConfig:
         config = self.config.model_evaluation
-        params = self.params.ElasticNet
         schema =  self.schema.TARGET_COLUMN
 
         create_directories([config.root_dir])
@@ -97,10 +101,8 @@ class ConfigurationManager:
             root_dir=config.root_dir,
             test_data_path=config.test_data_path,
             model_path = config.model_path,
-            all_params=params,
             metric_file_name = config.metric_file_name,
             target_column = schema.name
-           
         )
 
         return model_evaluation_config
