@@ -1,12 +1,13 @@
 import pandas as pd
 import numpy as np
 import os
+import mlflow
+import mlflow.sklearn
 from mlProject import logger
 from sklearn.linear_model import ElasticNet
 from sklearn.model_selection import GridSearchCV
 import joblib
 from mlProject.entity.config_entity import ModelTrainerConfig
-
 
 class ModelTrainer:
     def __init__(self, config: ModelTrainerConfig):
@@ -76,6 +77,16 @@ class ModelTrainer:
         logger.info(f"Best Mean CV R2   : {search.best_score_:.4f}")
         logger.info(f"Best Single Fold  : Fold {best_fold_num} with R2 = {best_fold_r2:.4f}")
         logger.info("=" * 60)
+
+        # Log best hyperparameters, CV scores, and trained model to MLflow
+        mlflow.set_tracking_uri(self.config.mlflow_tracking_uri)
+        mlflow.set_experiment(self.config.experiment_name)
+        with mlflow.start_run(run_name="train"):
+            mlflow.log_params(search.best_params_)
+            mlflow.log_metric("best_cv_r2", search.best_score_)
+            mlflow.log_metric("best_fold_r2", best_fold_r2)
+            mlflow.sklearn.log_model(search.best_estimator_, artifact_path="model")
+            logger.info(f"MLflow run logged to experiment '{self.config.experiment_name}'")
 
         # Save the best estimator found by GridSearchCV
         joblib.dump(search.best_estimator_, os.path.join(self.config.root_dir, self.config.model_name))

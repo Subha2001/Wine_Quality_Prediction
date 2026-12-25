@@ -26,7 +26,7 @@ class DataTransformationConfig:
     data_path: Path
     test_size: float
     skewed_cols: list
-    target_col: str
+    target_column: str
 
 
 
@@ -40,6 +40,8 @@ class ModelTrainerConfig:
     # param_grid added to config to allow flexible hyperparameter tuning with GridSearchCV
     param_grid: dict
     target_column: str
+    mlflow_tracking_uri: str
+    experiment_name: str
 
 
 
@@ -50,3 +52,8 @@ class ModelEvaluationConfig:
     model_path: Path
     metric_file_name: Path
     target_column: str
+    mlflow_tracking_uri: str
+    experiment_name: str
+    min_r2: float
+    max_rmse: float
+    max_mae: float

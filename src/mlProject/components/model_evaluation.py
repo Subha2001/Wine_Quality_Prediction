@@ -1,13 +1,13 @@
 import os
+import mlflow
 import pandas as pd
 from sklearn.metrics import mean_squared_error, mean_absolute_error, r2_score
-from urllib.parse import urlparse
 import numpy as np
 import joblib
+from mlProject import logger
 from mlProject.entity.config_entity import ModelEvaluationConfig
 from pathlib import Path
 from mlProject.utils.common import save_json
-
 
 class ModelEvaluation:
     def __init__(self, config: ModelEvaluationConfig):
@@ -29,6 +29,38 @@ class ModelEvaluation:
             )
 
         return target
+
+    # Compare current test-set metrics against the configured thresholds.
+    # Logs a warning per violated threshold but does not stop the pipeline — the run still completes so metrics are saved and visible in MLflow.
+    def _check_model_drift(self, rmse: float, mae: float, r2: float) -> None:
+        violations = []
+        if r2 < self.config.min_r2:
+            violations.append(
+                f"r2={r2:.4f} is below min_r2={self.config.min_r2} "
+                "(model explains too little variance — concept drift likely)"
+            )
+        if rmse > self.config.max_rmse:
+            violations.append(
+                f"rmse={rmse:.4f} exceeds max_rmse={self.config.max_rmse} "
+                "(average prediction error too large)"
+            )
+        if mae > self.config.max_mae:
+            violations.append(
+                f"mae={mae:.4f} exceeds max_mae={self.config.max_mae} "
+                "(median prediction error too large)"
+            )
+
+        if violations:
+            for msg in violations:
+                logger.warning(f"Model drift alert: {msg}")
+            logger.warning(
+                "Consider retraining with fresh labelled data or revisiting feature engineering."
+            )
+        else:
+            logger.info(
+                f"Model drift check PASSED — r2={r2:.4f}, rmse={rmse:.4f}, mae={mae:.4f} "
+                "all within configured thresholds."
+            )
 
     # Evaluate metrics for regression models
     def eval_metrics(self,actual, pred):
@@ -74,6 +106,17 @@ class ModelEvaluation:
         # Saving metrics as local
         scores = {"rmse": rmse, "mae": mae, "r2": r2}
         save_json(path=Path(self.config.metric_file_name), data=scores)
+
+        # Log test metrics and metrics file to MLflow
+        mlflow.set_tracking_uri(self.config.mlflow_tracking_uri)
+        mlflow.set_experiment(self.config.experiment_name)
+        with mlflow.start_run(run_name="evaluate"):
+            mlflow.log_metrics({"rmse": rmse, "mae": mae, "r2": r2})
+            mlflow.log_artifact(str(self.config.metric_file_name))
+            logger.info(f"MLflow metrics logged to experiment '{self.config.experiment_name}'")
+
+        # Check metrics against configured thresholds to detect model / concept drift.
+        self._check_model_drift(rmse=rmse, mae=mae, r2=r2)
 
 
 

@@ -1,0 +1,15 @@
+artifact_uri: mlflow-artifacts:/711378286572365378/711a9d40ae6c4f0683dadd819eaf4d7e/artifacts
+end_time: 1780135780651
+entry_point_name: ''
+experiment_id: '711378286572365378'
+lifecycle_stage: active
+run_id: 711a9d40ae6c4f0683dadd819eaf4d7e
+run_name: evaluate
+run_uuid: 711a9d40ae6c4f0683dadd819eaf4d7e
+source_name: ''
+source_type: 4
+source_version: ''
+start_time: 1780135780387
+status: 3
+tags: []
+user_id: sdas

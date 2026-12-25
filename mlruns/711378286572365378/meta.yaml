@@ -1,0 +1,6 @@
+artifact_location: mlflow-artifacts:/711378286572365378
+creation_time: 1780135772130
+experiment_id: '711378286572365378'
+last_update_time: 1780135772130
+lifecycle_stage: active
+name: wine-quality

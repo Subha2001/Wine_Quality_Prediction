@@ -3,7 +3,6 @@ from mlProject.entity.config_entity import DataValidationConfig
 import pandas as pd
 from typing import List
 
-
 class DataValidation:
     def __init__(self, config: DataValidationConfig):
         self.config = config
@@ -35,7 +34,6 @@ class DataValidation:
             for column in sorted(expected_columns & actual_columns)
             if actual_dtypes[column] != expected_schema[column]
         ]
-
         # Build one final list of schema problems so validation succeeds or fails exactly once.
         validation_errors = []
         if missing_columns:
@@ -56,4 +54,3 @@ class DataValidation:
         self._write_validation_status(True, [success_message])
         logger.info(success_message)
         return True
-

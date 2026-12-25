@@ -64,7 +64,7 @@ class ConfigurationManager:
             data_path=config.data_path,
             test_size=config.test_size,
             skewed_cols=skewed_cols,
-            target_col=schema_target.name,
+            target_column=schema_target.name,
         )
 
         return data_transformation_config
@@ -74,6 +74,7 @@ class ConfigurationManager:
         config = self.config.model_trainer
         params = self.params.ElasticNet
         schema =  self.schema.TARGET_COLUMN
+        mlflow_cfg = self.config.mlflow
 
         create_directories([config.root_dir])
 
@@ -83,9 +84,10 @@ class ConfigurationManager:
             test_data_path = config.test_data_path,
             model_name = config.model_name,
             cv = config.cv,
-            # param_grid added to config to allow flexible hyperparameter tuning with GridSearchCV
             param_grid = dict(params.param_grid),
-            target_column = schema.name
+            target_column = schema.name,
+            mlflow_tracking_uri = mlflow_cfg.tracking_uri,
+            experiment_name = mlflow_cfg.experiment_name,
         )
 
         return model_trainer_config
@@ -94,6 +96,8 @@ class ConfigurationManager:
     def get_model_evaluation_config(self) -> ModelEvaluationConfig:
         config = self.config.model_evaluation
         schema =  self.schema.TARGET_COLUMN
+        mlflow_cfg = self.config.mlflow
+        drift_thresholds = self.params.ModelDriftThresholds
 
         create_directories([config.root_dir])
 
@@ -102,7 +106,12 @@ class ConfigurationManager:
             test_data_path=config.test_data_path,
             model_path = config.model_path,
             metric_file_name = config.metric_file_name,
-            target_column = schema.name
+            target_column = schema.name,
+            mlflow_tracking_uri = mlflow_cfg.tracking_uri,
+            experiment_name = mlflow_cfg.experiment_name,
+            min_r2 = drift_thresholds.min_r2,
+            max_rmse = drift_thresholds.max_rmse,
+            max_mae = drift_thresholds.max_mae,
         )
 
         return model_evaluation_config

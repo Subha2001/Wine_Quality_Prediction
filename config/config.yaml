@@ -39,3 +39,7 @@ model_evaluation:
   metric_file_name: artifacts/model_evaluation/metrics.json
 
 
+mlflow:
+  tracking_uri: http://localhost:5000
+  experiment_name: wine-quality
+

@@ -24,39 +24,106 @@ Clone the repository
 ```bash
 https://github.com/entbappy/End-to-End-Machine-Learning-Pipeline
 ```
-### STEP 01- Create a conda environment after opening the repository
+
+### STEP 01 — Create a conda environment and install dependencies
 
 ```bash
-conda create -n mlproj python=3.8 -y
-```
-
-```bash
+conda create -n mlproj python=3.10 -y
 conda activate mlproj
 ```
 
+Install the project package (makes `src/mlProject` importable) and all dependencies:
 
-### STEP 02- install the requirements
 ```bash
+pip install -e .
 pip install -r requirements.txt
 ```
 
-### STEP 03- run the training pipeline
+---
+
+### STEP 02 — Start MLflow tracking server (before training)
+
+Open a dedicated terminal and run:
+
+```bash
+mlflow ui --host 0.0.0.0 --port 5000
+```
+
+> Keep this terminal open throughout. Open http://localhost:5000 in a browser.  
+> All training and evaluation metrics are logged here automatically when `main.py` runs.
+
+---
+
+### STEP 03 — Train the model
+
 ```bash
 python main.py
 ```
 
-### STEP 04- start the prediction API server
+This runs all 5 pipeline stages in sequence:
+
+| Stage | What it does |
+|---|---|
+| Data Ingestion | Downloads and extracts `winequality-red.csv` |
+| Data Validation | Checks column names and dtypes against `schema.yaml` |
+| Data Transformation | Cleans, engineers features, splits, scales. Locks drift baseline on first run |
+| Model Trainer | GridSearchCV over ElasticNet; logs best params + CV scores to MLflow |
+| Model Evaluation | Scores on test set; logs RMSE/MAE/R² to MLflow; checks model drift thresholds |
+
+After training, open http://localhost:5000, select the `wine-quality` experiment, and compare `train` and `evaluate` runs.
+
+**To retrain** (e.g. after updating `params.yaml` or adding new data), simply re-run:
+
 ```bash
-uvicorn api:app --host 0.0.0.0 --port 8000 --reload
+python main.py
 ```
 
-> The API exposes `POST /predict` and `GET /health` on port 8000.  
+On every run after the first, data drift is automatically checked against the locked baseline — results are written to `artifacts/data_transformation/drift_status.txt`.
+
+**To tune hyperparameters without changing code**, edit `params.yaml`:
+
+```yaml
+ElasticNet:
+  param_grid:
+    alpha: [0.001, 0.01, 0.1, 1.0]
+    l1_ratio: [0.1, 0.5, 0.9]
+
+ModelDriftThresholds:
+  min_r2: 0.50
+  max_rmse: 0.65
+  max_mae: 0.50
+```
+
+Then rerun `python main.py` — new runs appear as separate entries in MLflow.
+
+---
+
+### STEP 04 — Start the prediction API server
+
+In a new terminal:
+
+```bash
+python api.py
+```
+
+> The API loads the trained model once at startup.  
+> Endpoints: `GET /health` (liveness check) · `POST /predict` (returns quality score + timestamp).  
 > Set the `WINE_API_URL` environment variable to point the UI at a remote API host.
 
-### STEP 05- start the Streamlit app (in a separate terminal)
+---
+
+### STEP 05 — Start the Streamlit UI
+
+In another new terminal:
+
 ```bash
 streamlit run app.py
 ```
+
+> Opens at http://localhost:8501  
+> The UI checks `/health` on load — the input form only appears when the API is reachable.  
+> Enter the 11 wine physicochemical properties and click **Predict Wine Quality**.
+
 
 # Data Flow of this Code:
 

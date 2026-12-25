@@ -6,7 +6,8 @@ import joblib
 import numpy as np
 import pandas as pd
 from mlProject import logger
-from mlProject.constants import DEFAULT_ARTIFACT_PATHS, ArtifactPaths
+from mlProject.constants import DEFAULT_ARTIFACT_PATHS, ArtifactPaths, SCHEMA_FILE_PATH
+from mlProject.utils.common import read_yaml
 
 
 
@@ -17,12 +18,13 @@ class PredictionPipeline:
         "chlorides", "free sulfur dioxide", "total sulfur dioxide",
         "density", "pH", "sulphates", "alcohol"
     ]
-    SKEWED_COLS = ["residual sugar", "chlorides", "free sulfur dioxide", "total sulfur dioxide"]
 
     # Load model artifacts from one shared path object so inference works even if the process starts from a different cwd.
     def __init__(self, artifact_paths: ArtifactPaths = DEFAULT_ARTIFACT_PATHS):
         # Allow custom artifact paths for testing or alternate approved model bundles.
         self.artifact_paths = artifact_paths
+        # Read skewed columns from schema.yaml so inference always matches the training pipeline.
+        self.SKEWED_COLS = list(read_yaml(SCHEMA_FILE_PATH).SKEWED_COLUMNS)
         self.model       = self._load_artifact(self.artifact_paths.model_path, "Model")
         self.scaler      = self._load_artifact(self.artifact_paths.scaler_path, "Scaler")
         self.clip_bounds = self._load_artifact(self.artifact_paths.clip_bounds_path, "Clip bounds")

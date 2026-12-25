@@ -1,13 +1,15 @@
 import os
 import time
 import numpy as np # for log1p transformation
+from pathlib import Path
 from mlProject import logger
+from mlProject.utils.common import save_json
 from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import StandardScaler # for feature scaling
 import pandas as pd
 import joblib # for saving scaler and clip bounds for inference
+from scipy.stats import ks_2samp
 from mlProject.entity.config_entity import DataTransformationConfig
-
 
 class DataTransformation:
     def __init__(self, config: DataTransformationConfig):
@@ -53,7 +55,7 @@ class DataTransformation:
     # 4. Clip outliers using IQR bounds fitted on the training set to prevent extreme values from skewing model training while avoiding data leakage
     def clip_outliers_iqr(self, train: pd.DataFrame, test: pd.DataFrame) -> tuple:
         """Clip outliers with IQR bounds fitted on train only. Bounds saved for inference."""
-        feature_cols = [c for c in train.columns if c != self.config.target_col]
+        feature_cols = [c for c in train.columns if c != self.config.target_column]
         bounds = {}
         
         # Fit IQR bounds on train and apply to both train and test to prevent data leakage while ensuring consistent handling of outliers for the model
@@ -74,7 +76,7 @@ class DataTransformation:
     # 5. Standard scale features using statistics from the training set to ensure all features contribute equally to model training while preventing data leakage by fitting only on train
     def scale_features(self, train: pd.DataFrame, test: pd.DataFrame) -> tuple:
         """Fit StandardScaler on train features only, transform both. Scaler saved for inference."""
-        feature_cols = [c for c in train.columns if c != self.config.target_col]
+        feature_cols = [c for c in train.columns if c != self.config.target_column]
         
         scaler = StandardScaler()
         # Fit on train and transform both train and test to prevent data leakage while ensuring consistent scaling for the model
@@ -86,8 +88,82 @@ class DataTransformation:
         return train, test
 
 
+    # 6. Lock the reference baseline on the very first training run.
+    #    Saves two artifacts — both computed from the post-clipped, pre-scale train set:
+    #      reference_stats.json   : human-readable summary per feature (mean, std, percentiles)
+    #      reference_samples.csv  : actual sample values required for KS two-sample tests on future runs
+    #    Neither file is overwritten by subsequent runs; the baseline stays fixed to Run 1.
+    def _save_reference_stats(self, train: pd.DataFrame) -> None:
+        feature_cols = [c for c in train.columns if c != self.config.target_column]
+        reference_stats = {
+            col: {
+                "mean": float(train[col].mean()),
+                "std":  float(train[col].std()),
+                "min":  float(train[col].min()),
+                "max":  float(train[col].max()),
+                "p25":  float(train[col].quantile(0.25)),
+                "p50":  float(train[col].quantile(0.50)),
+                "p75":  float(train[col].quantile(0.75)),
+            }
+            for col in feature_cols
+        }
+        stats_path = Path(self.config.root_dir) / "reference_stats.json"
+        save_json(path=stats_path, data=reference_stats)
+
+        # Store actual sample values so future runs can do a proper two-sample KS test.
+        samples_path = Path(self.config.root_dir) / "reference_samples.csv"
+        train[feature_cols].to_csv(samples_path, index=False)
+        logger.info(f"Reference baseline locked → {stats_path} and {samples_path}")
+
+    # 7. Compare the current training batch against the locked reference using two-sample KS tests.
+    #    One test per feature column; p-value < 0.05 signals a statistically significant shift.
+    #    Writes drift_status.txt and logs a warning per drifted feature — does not stop the pipeline.
+    def _check_drift(self, current_train: pd.DataFrame) -> None:
+        reference_samples_path = Path(self.config.root_dir) / "reference_samples.csv"
+        reference = pd.read_csv(reference_samples_path)
+
+        feature_cols = [c for c in current_train.columns if c != self.config.target_column]
+        drift_results = {}
+        drifted_features = []
+
+        for col in feature_cols:
+            stat, p_value = ks_2samp(reference[col].dropna(), current_train[col].dropna())
+            drifted = p_value < 0.05
+            drift_results[col] = {
+                "ks_statistic": round(float(stat), 4),
+                "p_value":      round(float(p_value), 4),
+                "drift_detected": drifted,
+            }
+            if drifted:
+                drifted_features.append(col)
+
+        # Write per-feature KS results to drift_status.txt for audit and CI gating.
+        status_path = Path(self.config.root_dir) / "drift_status.txt"
+        overall_status = "PASS" if not drifted_features else "WARN"
+        with open(status_path, "w") as f:
+            f.write(f"Drift detection status: {overall_status}\n")
+            f.write(f"Drifted features ({len(drifted_features)}): {drifted_features}\n\n")
+            for col, result in drift_results.items():
+                f.write(
+                    f"  {col}: KS={result['ks_statistic']}, "
+                    f"p={result['p_value']}, drift={result['drift_detected']}\n"
+                )
+
+        if drifted_features:
+            logger.warning(
+                f"Data drift detected in {len(drifted_features)} feature(s): {drifted_features}. "
+                f"Full KS scores written to {status_path}."
+            )
+        else:
+            logger.info(
+                f"Drift check PASSED — all {len(feature_cols)} features within expected distribution."
+            )
+
+
     # ── Main entry point ─────────────────────────────────────────────────────
-    def train_test_splitting(self):        run_start = time.time()  # record start time to verify artifacts are freshly written        data = pd.read_csv(self.config.data_path)
+    def train_test_splitting(self):
+        run_start = time.time()  # record start time to verify artifacts are freshly written
+        data = pd.read_csv(self.config.data_path)
         logger.info(f"Loaded dataset: {data.shape}")
 
         # PRE-SPLIT
@@ -105,6 +181,15 @@ class DataTransformation:
         assert os.path.getmtime(clip_path) >= run_start, (
             "clip_bounds.joblib mtime predates this run — artifact was not written by clip_outliers_iqr"
         )
+        # 6/7. Drift detection — both methods operate on post-clipped, pre-scale feature values
+        #       so the comparison is always apples-to-apples with the locked baseline.
+        reference_samples_path = Path(self.config.root_dir) / "reference_samples.csv"
+        if reference_samples_path.exists():
+            self._check_drift(current_train=train)         # run 2+: compare against locked baseline
+        else:
+            self._save_reference_stats(train)              # run 1 : lock baseline for future runs
+            logger.info("First run: baseline locked. Drift detection activates on the next run.")
+
         train, test = self.scale_features(train, test)     # 5. standardise feature scale
         scaler_path = os.path.join(self.config.root_dir, "scaler.joblib")
         assert os.path.getmtime(scaler_path) >= run_start, (
